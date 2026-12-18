@@ -1,0 +1,14 @@
+ITCS Android-Apps (APK)
+=======================
+Ordner „android“ ins GitHub-Repo legen (wie er ist), android.yml nach .github/workflows/.
+GitHub → Actions → „Android-Apps (APK) bauen“ → Run workflow.
+Die fertigen APKs liegen danach unter Releases → „Android-Apps 2.<Nummer>“.
+
+Fester Signierschlüssel (damit Updates einfach drüber installiert werden können):
+GitHub → Settings → Secrets and variables → Actions → New repository secret
+  Name:  ANDROID_KEYSTORE
+  Wert:  kompletter Inhalt der Datei android-keystore-base64.txt
+Die Datei danach gut aufbewahren und nicht weitergeben.
+
+Weitere App: in android/app/build.gradle unter productFlavors einen Eintrag ergänzen
+und ein Symbol unter android/app/src/<name>/res/mipmap-*/ic_launcher.png ablegen.

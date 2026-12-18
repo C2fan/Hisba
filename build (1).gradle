@@ -1,0 +1,57 @@
+plugins { id 'com.android.application' }
+
+// Versionsnummer kommt aus GitHub Actions (Laufnummer), lokal 1
+def vc = (System.getenv("APK_BUILD") ?: "1") as Integer
+
+android {
+    namespace 'de.ibiscontroll.itcs'
+    compileSdk 35
+    defaultConfig {
+        minSdk 24
+        targetSdk 35
+        versionCode vc
+        versionName "2." + vc
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("KS_FILE") ?: "../itcs.keystore")
+            storePassword System.getenv("KS_PASS") ?: "itcs-android"
+            keyAlias System.getenv("KS_ALIAS") ?: "itcs"
+            keyPassword System.getenv("KS_PASS") ?: "itcs-android"
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    flavorDimensions = ["app"]
+    productFlavors {
+        // Neue App = neuer Eintrag hier + Symbol unter app/src/<name>/res/mipmap-*/ic_launcher.png
+        hsb {
+            dimension "app"
+            applicationId "de.ibiscontroll.itcs.terminal.hsb"
+            resValue "string", "app_name", "Terminal HSB"
+            buildConfigField "String", "START_URL", '"https://ibis-controll.de/hsbnrw/"'
+            buildConfigField "boolean", "TERMINAL", "true"
+        }
+        zub {
+            dimension "app"
+            applicationId "de.ibiscontroll.itcs.zub"
+            resValue "string", "app_name", "Zub"
+            buildConfigField "String", "START_URL", '"https://ibis-controll.de/hsb-karte/zub/"'
+            buildConfigField "boolean", "TERMINAL", "false"
+        }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+}
