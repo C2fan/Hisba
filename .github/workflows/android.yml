@@ -16,11 +16,11 @@ jobs:
       APK_BUILD: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.10.2"
       - name: Signierschlüssel
@@ -38,16 +38,27 @@ jobs:
           KS_PASS: itcs-android
           KS_ALIAS: itcs
         run: |
-          set -e
           mkdir -p out
+          # Android-Projekt suchen (Ordner mit settings.gradle + app/build.gradle) – egal, wo es im Repo liegt
+          D=$(dirname "$(find . -path ./node_modules -prune -o -name settings.gradle -print | while read f; do [ -f "$(dirname "$f")/app/build.gradle" ] && echo "$f"; done | head -1)" 2>/dev/null)
+          if [ -z "$D" ] || [ "$D" = "." -a ! -f app/build.gradle ]; then
+            echo "## ❌ Android-Projekt nicht gefunden" >> $GITHUB_STEP_SUMMARY
+            echo "Der Ordner **android** (mit settings.gradle und app/build.gradle) fehlt im Repo. Bitte den Ordner aus android-apps.zip hochladen." >> $GITHUB_STEP_SUMMARY
+            echo "Gefundene Ordner auf oberster Ebene: $(ls -d */ 2>/dev/null | tr '\n' ' ')" >> $GITHUB_STEP_SUMMARY; exit 1; fi
+          echo "Android-Projekt: $D"
           T=""; for a in $APPS; do A="$(echo ${a:0:1} | tr a-z A-Z)${a:1}"; T="$T assemble${A}Release"; done
-          cd android && gradle --no-daemon $T
-          cd ..
-          for a in $APPS; do f=$(ls android/app/build/outputs/apk/$a/release/*.apk | head -1); cp "$f" "out/ITCS-$a-2.$APK_BUILD.apk"; done
+          set +e
+          (cd "$D" && gradle --no-daemon --stacktrace $T) > gradle.log 2>&1; rc=$?
+          set -e
+          tail -150 gradle.log
+          if [ $rc != 0 ]; then
+            echo "## ❌ Bauen fehlgeschlagen" >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY
+            grep -E "error:|Error|FAILURE|What went wrong|e: |Could not|> " gradle.log | grep -v "^\s*at " | head -40 >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY; exit 1; fi
+          for a in $APPS; do f=$(ls "$D"/app/build/outputs/apk/$a/release/*.apk | head -1); cp "$f" "out/ITCS-$a-2.$APK_BUILD.apk"; done
           ls -la out
-          echo "## Android-APKs (Version 2.$APK_BUILD)" >> $GITHUB_STEP_SUMMARY
+          echo "## ✅ Android-APKs (Version 2.$APK_BUILD)" >> $GITHUB_STEP_SUMMARY
           for f in out/*.apk; do echo "- $(basename $f) ($(du -h $f | cut -f1))" >> $GITHUB_STEP_SUMMARY; done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: android-apks
           path: out/*.apk
