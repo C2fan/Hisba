@@ -39,11 +39,16 @@ jobs:
           KS_ALIAS: itcs
         run: |
           mkdir -p out
+          # Liegt nur die Datei android-apps.zip im Repo (nicht entpackt)? → hier automatisch entpacken
+          if ! find . -path ./out -prune -o -name settings.gradle -print | grep -q .; then
+            Z=$(find . -iname 'android*.zip' -not -path './out/*' | head -1)
+            if [ -n "$Z" ]; then echo "Entpacke $Z"; unzip -q -o "$Z" -d "$RUNNER_TEMP/aproj" && mkdir -p _android_aus_zip && cp -r "$RUNNER_TEMP/aproj/." ./_android_aus_zip/; fi
+          fi
           # Android-Projekt suchen (Ordner mit settings.gradle + app/build.gradle) – egal, wo es im Repo liegt
           D=$(dirname "$(find . -path ./node_modules -prune -o -name settings.gradle -print | while read f; do [ -f "$(dirname "$f")/app/build.gradle" ] && echo "$f"; done | head -1)" 2>/dev/null)
           if [ -z "$D" ] || [ "$D" = "." -a ! -f app/build.gradle ]; then
             echo "## ❌ Android-Projekt nicht gefunden" >> $GITHUB_STEP_SUMMARY
-            echo "Der Ordner **android** (mit settings.gradle und app/build.gradle) fehlt im Repo. Bitte den Ordner aus android-apps.zip hochladen." >> $GITHUB_STEP_SUMMARY
+            echo "Der Ordner **android** (mit settings.gradle und app/build.gradle) fehlt im Repo. Am einfachsten: die Datei android-apps.zip so wie sie ist (nicht entpacken) ins Repo hochladen." >> $GITHUB_STEP_SUMMARY
             echo "Gefundene Ordner auf oberster Ebene: $(ls -d */ 2>/dev/null | tr '\n' ' ')" >> $GITHUB_STEP_SUMMARY; exit 1; fi
           echo "Android-Projekt: $D"
           T=""; for a in $APPS; do A="$(echo ${a:0:1} | tr a-z A-Z)${a:1}"; T="$T assemble${A}Release"; done
