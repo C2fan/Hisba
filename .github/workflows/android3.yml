@@ -16,7 +16,7 @@ jobs:
       APK_BUILD: ${{ github.run_number }}
     steps:
       - name: Version
-        run: echo "### Workflow android3.yml (Android-Projekt eingebaut)" >> $GITHUB_STEP_SUMMARY
+        run: echo "### Workflow android3.yml v4 (Android-Projekt eingebaut)" >> $GITHUB_STEP_SUMMARY
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with:
@@ -41,13 +41,17 @@ jobs:
           KS_ALIAS: itcs
         run: |
           mkdir -p out
+          set +o pipefail
+          # vollständiges Projekt = Ordner mit settings.gradle UND app/build.gradle (einzelne lose Dateien zählen nicht)
+          projda() { for f in $(find . -path ./out -prune -o -path ./.git -prune -o -name settings.gradle -print 2>/dev/null); do [ -f "$(dirname "$f")/app/build.gradle" ] && return 0; done; return 1; }
+          echo "Dateien oben im Repo: $(ls -p | tr '\n' ' ')"
           # Liegt nur die Datei android-apps.zip im Repo (nicht entpackt)? → hier automatisch entpacken
-          if ! find . -path ./out -prune -o -name settings.gradle -print | grep -q .; then
+          if ! projda; then
             Z=$(find . -iname 'android*.zip' -not -path './out/*' | head -1)
             if [ -n "$Z" ]; then echo "Entpacke $Z"; unzip -q -o "$Z" -d "$RUNNER_TEMP/aproj" && mkdir -p _android_aus_zip && cp -r "$RUNNER_TEMP/aproj/." ./_android_aus_zip/; fi
           fi
           # Immer noch nichts gefunden? → das im Workflow eingebaute Android-Projekt benutzen (kein Hochladen nötig)
-          if ! find . -path ./out -prune -o -name settings.gradle -print | grep -q .; then
+          if ! projda; then
             echo "Benutze das eingebaute Android-Projekt"; mkdir -p _android_eingebaut
             base64 -d > "$RUNNER_TEMP/p.tar.xz" <<'ITCS_ANDROID_PROJEKT'
           /Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4TLW7/5dADCbiLFzMxsi38nR2FDUSn4XHXnRWWaToy3cmcjuMxhDhNre/Ms1wFEfGthD
@@ -1199,7 +1203,8 @@ jobs:
           if [ -z "$D" ] || [ "$D" = "." -a ! -f app/build.gradle ]; then
             echo "## ❌ Android-Projekt nicht gefunden" >> $GITHUB_STEP_SUMMARY
             echo "Der Ordner **android** (mit settings.gradle und app/build.gradle) fehlt im Repo. Am einfachsten: die Datei android-apps.zip so wie sie ist (nicht entpacken) ins Repo hochladen." >> $GITHUB_STEP_SUMMARY
-            echo "Gefundene Ordner auf oberster Ebene: $(ls -d */ 2>/dev/null | tr '\n' ' ')" >> $GITHUB_STEP_SUMMARY; exit 1; fi
+            echo "Gefunden oben im Repo: $(ls -p 2>/dev/null | tr '\n' ' ')" >> $GITHUB_STEP_SUMMARY; exit 1; fi
+          set -o pipefail
           echo "Android-Projekt: $D"
           T=""; for a in $APPS; do A="$(echo ${a:0:1} | tr a-z A-Z)${a:1}"; T="$T assemble${A}Release"; done
           set +e
